@@ -1065,3 +1065,21 @@ def test_readsmiles_logging(caplog, smiles, loglevel, kwargs):
     relevant_records = [record for record in caplog.records if record.levelno == loglevel]
     assert len(relevant_records) == 1
 
+
+
+@pytest.mark.parametrize('smiles, hcounts', (
+    # Fused rings where S has two single bonds and a double bond (valence 4).
+    # After dekekulizing S has three aromatic bonds, which must not be read
+    # as a bond order of 4.5 (and so as valence 6 with one implicit H).
+    # https://github.com/pckroon/pysmiles/issues/64
+    ('C1=CC=C2C=CS2=C1', {'C': 6, 'S': 0}),
+    ('C1=CC=C2S(=C1)C=CC=C2', {'C': 8, 'S': 0}),
+    ('c1ccc2ccccc2c1', {'C': 8}),
+))
+def test_fused_aromatic_hcount(smiles, hcounts):
+    mol = read_smiles(smiles)
+    found = {}
+    for node in mol.nodes:
+        element = mol.nodes[node]['element']
+        found[element] = found.get(element, 0) + mol.nodes[node]['hcount']
+    assert found == hcounts
