@@ -20,7 +20,6 @@ some convenience functions for adding hydrogens, and detecting aromaticity.
 
 import logging
 import re
-import operator
 from itertools import product
 from collections import defaultdict
 
@@ -475,9 +474,16 @@ def _bonds(mol, node_idx, use_order=True):
         The number of bonds.
     """
     if use_order:
-        bond_orders = map(operator.itemgetter(2),
-                          mol.edges(nbunch=node_idx, data='order', default=1))
-        bonds = sum(bond_orders)
+        bond_orders = [order for _, _, order in
+                       mol.edges(nbunch=node_idx, data='order', default=1)]
+        # In any Kekule structure exactly one of an atom's aromatic bonds is a
+        # double bond, so k aromatic bonds count as k + 1, not 1.5 * k. For
+        # atoms with three aromatic bonds (e.g. a fused S) 1.5 * k overshoots
+        # the real valence and an extra hydrogen gets added.
+        n_aromatic = bond_orders.count(1.5)
+        bonds = sum(order for order in bond_orders if order != 1.5)
+        if n_aromatic:
+            bonds += n_aromatic + 1
     else:
         bonds = len(mol[node_idx])
     return bonds
